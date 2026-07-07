@@ -1,4 +1,12 @@
-import type { ImageItem } from "@/lib/types";
+import type {
+  ActiveBatch,
+  CompressReport,
+  CompressRequest,
+  CompressResult,
+  DisplayItemStatus,
+  ImageItem,
+  ProgressPayload,
+} from "@/lib/types";
 
 export interface ItemStateChange {
   items: ImageItem[];
@@ -11,6 +19,60 @@ export interface AppendItemStateChange extends ItemStateChange {
 
 export interface RemoveItemStateChange extends ItemStateChange {
   removed: boolean;
+}
+
+export function createActiveBatch(
+  inputPaths: string[],
+  request: CompressRequest,
+  startedAt = Date.now(),
+): ActiveBatch {
+  return {
+    inputPaths,
+    inputPathSet: new Set(inputPaths),
+    request,
+    startedAt,
+    completed: 0,
+    total: inputPaths.length,
+    latestResult: null,
+  };
+}
+
+export function mergeProgressResult(
+  results: Record<string, CompressResult>,
+  payload: ProgressPayload,
+): Record<string, CompressResult> {
+  return {
+    ...results,
+    [payload.result.inputPath]: payload.result,
+  };
+}
+
+export function reconcileReportResults(report: CompressReport): Record<string, CompressResult> {
+  return Object.fromEntries(report.results.map((result) => [result.inputPath, result]));
+}
+
+export function updateActiveBatchProgress(
+  activeBatch: ActiveBatch | null,
+  payload: ProgressPayload,
+): ActiveBatch | null {
+  if (!activeBatch) return activeBatch;
+
+  return {
+    ...activeBatch,
+    completed: payload.completed,
+    latestResult: payload.result,
+  };
+}
+
+export function getDisplayItemStatus(
+  item: ImageItem,
+  result: CompressResult | undefined,
+  activeBatch: ActiveBatch | null,
+): DisplayItemStatus {
+  if (result) return result.status;
+  if (item.status !== "ready") return item.status;
+  if (activeBatch?.inputPathSet.has(item.inputPath)) return "processing";
+  return item.status;
 }
 
 export function appendScannedItems(

@@ -16,6 +16,17 @@ export function formatBytes(bytes: number): string {
   return `${sign}${value.toFixed(precision)} ${units[unit]}`;
 }
 
+export function formatElapsed(milliseconds: number): string {
+  if (!Number.isFinite(milliseconds) || milliseconds <= 0) return "0s";
+
+  const totalSeconds = Math.floor(milliseconds / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  if (minutes === 0) return `${seconds}s`;
+  return `${minutes}m ${seconds.toString().padStart(2, "0")}s`;
+}
+
 export function summarizeResults(results: CompressResult[]): ReportTotals {
   const inputBytes = results.reduce((sum, result) => sum + result.inputBytes, 0);
   const outputBytes = results.reduce((sum, result) => sum + result.outputBytes, 0);

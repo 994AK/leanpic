@@ -19,7 +19,8 @@ import {
   openOutputFolder,
   scanPaths,
 } from "@/lib/tauri";
-import {
+import type {
+  ActiveBatch,
   CompressOptions,
   CompressReport,
   CompressResult,
@@ -27,7 +28,14 @@ import {
   ProgressPayload,
 } from "@/lib/types";
 import { formatBytes, summarizeResults } from "@/lib/report";
-import { appendScannedItems, removeImageItem } from "@/lib/item-state";
+import {
+  appendScannedItems,
+  createActiveBatch,
+  mergeProgressResult,
+  reconcileReportResults,
+  removeImageItem,
+  updateActiveBatchProgress,
+} from "@/lib/item-state";
 
 const defaultOptions: CompressOptions = {
   preset: "recommended",
@@ -67,6 +75,8 @@ export default function App() {
   const [isCompressing, setIsCompressing] = useState(false);
   const [completed, setCompleted] = useState(0);
   const [report, setReport] = useState<CompressReport | null>(null);
+  const [activeBatch, setActiveBatch] = useState<ActiveBatch | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [message, setMessage] = useState<string | null>(null);
 
   const readyItems = useMemo(
@@ -85,16 +95,27 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = listenProgress((payload: ProgressPayload) => {
       setCompleted(payload.completed);
-      setResults((current) => ({
-        ...current,
-        [payload.result.inputPath]: payload.result,
-      }));
+      setResults((current) => mergeProgressResult(current, payload));
+      setActiveBatch((current) => updateActiveBatchProgress(current, payload));
     });
 
     return () => {
       unsubscribe.then((dispose) => dispose());
     };
   }, []);
+
+  const activeBatchStartedAt = activeBatch?.startedAt ?? null;
+
+  useEffect(() => {
+    if (activeBatchStartedAt === null) return;
+
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [activeBatchStartedAt]);
 
   const selectedResult = selectedPath ? results[selectedPath] : undefined;
   const selectedItem = selectedPath
@@ -110,7 +131,7 @@ export default function App() {
   );
   const outputLabel = options.outputDir.trim() || "compressed/";
   const handlePaths = useCallback(async (paths: string[]) => {
-    if (paths.length === 0) return;
+    if (paths.length === 0 || isCompressing) return;
     setIsScanning(true);
     setMessage(null);
     try {
@@ -121,6 +142,7 @@ export default function App() {
       if (next.addedCount > 0) {
         setResults({});
         setReport(null);
+        setActiveBatch(null);
         setCompleted(0);
       }
     } catch (error) {
@@ -128,7 +150,7 @@ export default function App() {
     } finally {
       setIsScanning(false);
     }
-  }, [items, selectedPath]);
+  }, [isCompressing, items, selectedPath]);
 
   const handleRemoveItem = useCallback(
     (path: string) => {
@@ -151,23 +173,21 @@ export default function App() {
     setIsCompressing(true);
     setMessage(null);
     setReport(null);
+    setResults({});
     setCompleted(0);
 
     try {
-      const request = buildRequest(
-        readyItems.map((item) => item.inputPath),
-        options,
-      );
+      const inputPaths = readyItems.map((item) => item.inputPath);
+      const request = buildRequest(inputPaths, options);
+      setActiveBatch(createActiveBatch(inputPaths, request));
       const nextReport = await compressImages(request);
       setReport(nextReport);
-      const nextResults = Object.fromEntries(
-        nextReport.results.map((result) => [result.inputPath, result]),
-      );
-      setResults(nextResults);
+      setResults(reconcileReportResults(nextReport));
       setCompleted(nextReport.results.length);
     } catch (error) {
       setMessage(String(error));
     } finally {
+      setActiveBatch(null);
       setIsCompressing(false);
     }
   }
@@ -185,6 +205,7 @@ export default function App() {
     setItems([]);
     setResults({});
     setReport(null);
+    setActiveBatch(null);
     setSelectedPath(null);
     setCompleted(0);
     setMessage(null);
@@ -229,6 +250,7 @@ export default function App() {
             onSelect={setSelectedPath}
             onRemove={handleRemoveItem}
             removeDisabled={isScanning || isCompressing}
+            activeBatch={activeBatch}
           />
         </div>
       </AppPanel>
@@ -276,10 +298,12 @@ export default function App() {
                 onCompress={handleCompress}
                 disabled={readyItems.length === 0 || isScanning || isCompressing}
                 isCompressing={isCompressing}
-                completed={completed}
-                itemCount={readyItems.length}
+                completed={activeBatch?.completed ?? completed}
+                itemCount={activeBatch?.total ?? readyItems.length}
                 totalBytes={totalInputBytes}
                 outputLabel={outputLabel}
+                elapsedMs={activeBatch ? now - activeBatch.startedAt : 0}
+                latestResult={activeBatch?.latestResult ?? null}
               />
             </div>
             <div className="min-h-0">
