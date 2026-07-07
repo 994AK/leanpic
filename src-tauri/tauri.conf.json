@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Local Image Compressor",
+  "productName": "LeanPic",
   "version": "0.1.0",
-  "identifier": "com.local.image-compressor",
+  "identifier": "app.leanpic.desktop",
   "build": {
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Local Image Compressor",
+        "title": "LeanPic",
         "width": 1220,
         "height": 820,
         "minWidth": 860,
@@ -29,7 +29,7 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
     "targets": "all"
   }
 }

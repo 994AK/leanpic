@@ -1,48 +1,82 @@
-# Local Image Compressor
+# LeanPic
 
-本地图片压缩/编辑器 MVP，使用 React + Tauri v2 前端壳，Rust 负责扫描、图片处理、压缩、进度和报告。
+LeanPic 是一个轻量、干净、本地优先的图片压缩工具。
 
-## 功能范围
+把图片或文件夹拖进去，选择一个压缩模式，LeanPic 会在本机完成批量压缩、格式转换、尺寸调整、压缩前后对比和报告生成。图片不会上传到云端，默认不覆盖原图，适合设计师、开发者、内容创作者和需要批量处理图片的人。
 
-- 拖拽或选择图片/文件夹
-- 扫描 JPG、PNG、WebP、AVIF
+## Features
+
+- 批量扫描 JPG、PNG、WebP、AVIF
 - 批量压缩并显示逐项状态
-- 支持 `lossless`、`recommended`、`extreme`、`web`、`social` preset
-- 支持基础输出格式选择、最大宽高、数字 crop
-- 默认不覆盖原图，输出到 `compressed` 或用户指定目录
+- 支持保持原格式或转换为 JPG、PNG、WebP、AVIF
+- 支持最大宽高调整
+- 支持基础裁剪参数
+- 支持删除 metadata
+- 压缩前后预览对比
 - 批处理结束生成 `report.json`
+- 默认输出到 `compressed` 文件夹，不覆盖原图
+- 本地处理，无上传、无遥测
 
-## 本地与安全规则
+## Presets
 
-- 图片不会上传到网络服务，也没有遥测。
-- 前端只传路径和参数，图片读写在 Rust 侧执行。
-- 默认不覆盖原图。
-- 输出写入临时文件后再落到最终路径。
-- 压缩结果变大时默认跳过，除非开启 `allow_larger`。
+- 推荐：适合大多数日常图片，平衡体积和画质
+- 更小：优先减小体积，适合网页和列表图
+- 无损：尽量保持像素不变，适合截图、Logo 和设计素材
 
-## 编码器限制
+## Safety
 
-当前版本优先保证本地可编译和清晰降级：
+LeanPic 默认遵守这些本地文件规则：
 
-- JPEG 使用 `image` crate 的 JPEG 编码器。
-- PNG 使用 `image` 编码后再用 `oxipng` 优化。
-- WebP 使用 `image` 当前支持的 lossless WebP 编码路径。
-- AVIF 使用 `image`/`ravif` 编码路径，速度可能明显慢于 JPEG/PNG。
-- `lossless` preset 只对当前可无损编码的目标生效；JPEG/AVIF 无损目标会以 `skipped_unsupported` 记录。
-- `keep_metadata` 和 `keep_icc_profile` 是请求字段，但 MVP 中 metadata preservation 是 best-effort；默认重新编码会移除大部分 metadata。
+- 前端只传文件路径和参数，图片读写在 Rust 侧执行
+- 默认不覆盖原图
+- 输出写入临时文件后再落到最终路径
+- 压缩结果变大时默认跳过，除非开启允许变大
+- 处理失败不会删除原图
 
-MozJPEG、pngquant、cwebp、avifenc、libvips sidecar 分发，以及 SSIM/Butteraugli 质量检测留给后续版本。
+## Current Limitations
 
-## 常用命令
+当前版本优先保证本地可用和稳定降级：
+
+- JPEG 使用 Rust `image` crate 的 JPEG 编码器
+- PNG 使用 `image` 编码后再用 `oxipng` 优化
+- WebP 使用 `image` 当前支持的 WebP 编码路径
+- AVIF 使用 `image` / `ravif` 编码路径，速度可能明显慢于 JPEG/PNG
+- `keep_metadata` 和 `keep_icc_profile` 是 best-effort；默认重新编码会移除大部分 metadata
+
+后续可以接入 MozJPEG、pngquant、cwebp、avifenc、libvips，以及 SSIM / Butteraugli 质量检测。
+
+## Development
 
 ```bash
 bun install
 bun test
 bun run build
-cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml
-cargo check --manifest-path src-tauri/Cargo.toml
 ```
 
-不要仅因为 lint/build 通过就启动本地 dev server；视觉检查需要显式请求或浏览器专属 bug。
+Run the desktop app locally:
+
+```bash
+bun run tauri dev
+```
+
+Build a release bundle:
+
+```bash
+bun run tauri build
+```
+
+macOS DMG output:
+
+```bash
+src-tauri/target/release/bundle/dmg/
+```
+
+## Stack
+
+- Tauri v2
+- Rust
+- React
+- Tailwind CSS
+- shadcn/ui
+- Lucide Icons

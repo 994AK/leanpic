@@ -30,12 +30,13 @@ where
     fs::create_dir_all(&output_root)?;
     let output_root = output_root.canonicalize()?;
 
-    let total_pixels = files
+    let max_image_pixels = files
         .iter()
         .filter_map(|file| imagesize::size(&file.path).ok())
         .map(|size| size.width as u64 * size.height as u64)
-        .sum::<u64>();
-    let concurrency = default_concurrency(total_pixels);
+        .max()
+        .unwrap_or(0);
+    let concurrency = default_concurrency(files.len(), max_image_pixels);
     let counter = AtomicUsize::new(0);
     let total = files.len();
     let settings = PresetSettings::for_preset(request.preset);

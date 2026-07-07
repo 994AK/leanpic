@@ -1,5 +1,6 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, UnlistenFn } from "@tauri-apps/api/event";
+import { openPath } from "@tauri-apps/plugin-opener";
 import {
   CompressOptions,
   CompressReport,
@@ -64,4 +65,8 @@ export async function listenProgress(
   onProgress: (payload: ProgressPayload) => void,
 ): Promise<UnlistenFn> {
   return listen<ProgressPayload>("compress-progress", (event) => onProgress(event.payload));
+}
+
+export async function openOutputFolder(path: string): Promise<void> {
+  await openPath(path);
 }

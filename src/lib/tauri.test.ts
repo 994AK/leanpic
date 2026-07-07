@@ -11,6 +11,7 @@ const tauriMocks = {
   convertFileSrc: vi.fn((path: string) => `asset://${path}`),
   invoke: vi.fn(),
   listen: vi.fn(),
+  openPath: vi.fn(),
 };
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -20,6 +21,10 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 vi.mock("@tauri-apps/api/event", () => ({
   listen: tauriMocks.listen,
+}));
+
+vi.mock("@tauri-apps/plugin-opener", () => ({
+  openPath: tauriMocks.openPath,
 }));
 
 let tauri: typeof import("./tauri");
@@ -157,5 +162,12 @@ describe("buildRequest", () => {
       expect.any(Function),
     );
     expect(onProgress).toHaveBeenCalledWith(payload);
+  });
+
+  it("opens the output folder path", async () => {
+    tauriMocks.openPath.mockResolvedValueOnce(undefined);
+
+    await expect(tauri.openOutputFolder("/tmp/out")).resolves.toBeUndefined();
+    expect(tauriMocks.openPath).toHaveBeenCalledWith("/tmp/out");
   });
 });
