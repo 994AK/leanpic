@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatBytes } from "@/lib/report";
 import { previewAsset } from "@/lib/tauri";
-import { CompressResult, ImageItem } from "@/lib/types";
+import { getDisplayItemStatus } from "@/lib/item-state";
+import type { ActiveBatch, CompressResult, ImageItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface ImageListProps {
@@ -14,10 +15,12 @@ interface ImageListProps {
   onSelect: (path: string) => void;
   onRemove: (path: string) => void;
   removeDisabled?: boolean;
+  activeBatch?: ActiveBatch | null;
 }
 
 const statusLabels: Record<string, string> = {
   ready: "就绪",
+  processing: "处理中",
   error: "错误",
   success: "完成",
   failed: "失败",
@@ -32,6 +35,7 @@ export function ImageList({
   onSelect,
   onRemove,
   removeDisabled = false,
+  activeBatch = null,
 }: ImageListProps) {
   if (items.length === 0) {
     return (
@@ -46,7 +50,7 @@ export function ImageList({
       {items.map((item) => {
         const result = results[item.inputPath];
         const selected = selectedPath === item.inputPath;
-        const status = result?.status ?? item.status;
+        const status = getDisplayItemStatus(item, result, activeBatch);
         const statusKey = String(status);
         const outputLabel = result ? formatBytes(result.outputBytes) : formatBytes(item.inputBytes);
         const savedLabel = result

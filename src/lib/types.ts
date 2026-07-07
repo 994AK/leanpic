@@ -2,6 +2,7 @@ export type CompressPreset = "lossless" | "recommended" | "extreme" | "web" | "s
 export type OutputFormat = "original" | "jpg" | "png" | "webp" | "avif";
 export type ItemStatus = "ready" | "error";
 export type ResultStatus = "success" | "skipped_larger" | "skipped_unsupported" | "failed";
+export type DisplayItemStatus = ItemStatus | ResultStatus | "processing";
 
 export interface ImageItem {
   id: string;
@@ -92,6 +93,16 @@ export interface CompressReport {
   reportPath: string;
   results: CompressResult[];
   totals: ReportTotals;
+}
+
+export interface ActiveBatch {
+  inputPaths: string[];
+  inputPathSet: ReadonlySet<string>;
+  request: CompressRequest;
+  startedAt: number;
+  completed: number;
+  total: number;
+  latestResult?: CompressResult | null;
 }
 
 export interface ProgressPayload {

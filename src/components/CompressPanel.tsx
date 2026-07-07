@@ -26,8 +26,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CompressOptions, CompressPreset, OutputFormat } from "@/lib/types";
-import { formatBytes } from "@/lib/report";
+import type { CompressOptions, CompressPreset, CompressResult, OutputFormat } from "@/lib/types";
+import { formatBytes, formatElapsed } from "@/lib/report";
 import { cn } from "@/lib/utils";
 
 interface CompressPanelProps {
@@ -38,6 +38,8 @@ interface CompressPanelProps {
   itemCount: number;
   totalBytes: number;
   outputLabel: string;
+  elapsedMs: number;
+  latestResult?: CompressResult | null;
   onChange: (options: CompressOptions) => void;
   onCompress: () => void;
 }
@@ -60,6 +62,13 @@ const outputFormats: Array<{ value: OutputFormat; label: string }> = [
   { value: "avif", label: "AVIF" },
 ];
 
+const resultStatusLabels: Record<CompressResult["status"], string> = {
+  success: "完成",
+  skipped_larger: "已跳过",
+  skipped_unsupported: "不支持",
+  failed: "失败",
+};
+
 export function CompressPanel({
   options,
   disabled,
@@ -68,6 +77,8 @@ export function CompressPanel({
   itemCount,
   totalBytes,
   outputLabel,
+  elapsedMs,
+  latestResult = null,
   onChange,
   onCompress,
 }: CompressPanelProps) {
@@ -82,6 +93,9 @@ export function CompressPanel({
         ? "并行任务已启动"
         : "并行处理中"
       : "正在处理图片";
+  const latestResultLabel = latestResult
+    ? `最近完成：${latestResult.relativePath}（${resultStatusLabels[latestResult.status]}）`
+    : "正在处理首批图片";
 
   return (
     <AppPanel className="shrink-0">
@@ -102,7 +116,6 @@ export function CompressPanel({
           variant="outline"
           size="sm"
           onClick={() => setOptionsOpen((open) => !open)}
-          disabled={isCompressing}
         >
           更多
           <ChevronDown data-icon="inline-end" />
@@ -141,7 +154,10 @@ export function CompressPanel({
               <span className="min-w-0">
                 <span className="block font-medium">{processingLabel}</span>
                 <span className="block text-xs text-muted-foreground">
-                  完成一张即更新结果
+                  已运行 {formatElapsed(elapsedMs)}
+                </span>
+                <span className="block max-w-[34rem] truncate text-xs text-muted-foreground">
+                  {latestResultLabel}
                 </span>
               </span>
               <span className="shrink-0 text-muted-foreground">{completed} / {itemCount}</span>

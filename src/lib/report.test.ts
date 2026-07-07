@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, summarizeResults } from "./report";
-import { CompressResult } from "./types";
+import { formatBytes, formatElapsed, summarizeResults } from "./report";
+import type { CompressResult } from "./types";
 
 function result(overrides: Partial<CompressResult>): CompressResult {
   return {
@@ -29,6 +29,12 @@ describe("report helpers", () => {
     expect(formatBytes(0)).toBe("0 B");
     expect(formatBytes(1536)).toBe("1.50 KB");
     expect(formatBytes(-1048576)).toBe("-1.00 MB");
+  });
+
+  it("formats elapsed time without fake precision", () => {
+    expect(formatElapsed(0)).toBe("0s");
+    expect(formatElapsed(59_900)).toBe("59s");
+    expect(formatElapsed(61_000)).toBe("1m 01s");
   });
 
   it("summarizes empty reports without division by zero", () => {
